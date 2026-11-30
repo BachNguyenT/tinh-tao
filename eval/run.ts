@@ -6,11 +6,18 @@ const tok = (await (await fetch(`${U}/auth/v1/token?grant_type=password`, { meth
 const data: { label: "scam" | "legit"; text: string }[] = JSON.parse(await Deno.readTextFile(new URL("./dataset.json", import.meta.url)));
 let tp = 0, tn = 0, fp = 0, fn = 0; const lat: number[] = []; const rows: string[] = [];
 for (const [i, d] of data.entries()) {
-  const r = await fetch(`${U}/functions/v1/api/v1/checks`, { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify({ kind: "text", content: d.text + ` (#eval ${Date.now()})` }) });
-  const j = await r.json();
+  let j: any = null;
+  for (let attempt = 0; attempt < 2 && !j?.level; attempt++) {
+    try {
+      const r = await fetch(`${U}/functions/v1/api/v1/checks`, { method: "POST", signal: AbortSignal.timeout(45_000), headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify({ kind: "text", content: d.text + ` (#eval ${Date.now()})` }) });
+      j = await r.json();
+    } catch (e) { console.error(`item ${i + 1} attempt ${attempt + 1}: ${e}`); }
+  }
+  if (!j?.level) { rows.push(`${i + 1}\t${d.label}\tERROR`); d.label === "scam" ? fn++ : fp++; continue; }
   const high = ["danger", "scam"].includes(j.level);
   if (d.label === "scam") high ? tp++ : fn++; else (!high && j.level !== "unknown") ? tn++ : fp++;
   lat.push(j.latency_ms);
+  console.log(`${i + 1}/${data.length} ${d.label} → ${j.level} (${j.engine}, ${j.latency_ms}ms)`);
   rows.push(`${i + 1}\t${d.label}\t${j.level}\t${j.score}\t${j.engine}\t${j.latency_ms}ms\t${d.text.slice(0, 50)}`);
   await new Promise((res) => setTimeout(res, 2100)); // stay under 30/min per user
 }
