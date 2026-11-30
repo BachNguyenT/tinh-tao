@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tỉnh Táo API
-  version: 1.0.0
+  version: 1.0.1
   license: { name: MIT, identifier: MIT }
   description: |
     Contract for the Tỉnh Táo product (Step 11, authoritative). Served by the Supabase Edge Function `api`.
@@ -1303,6 +1303,7 @@ components:
         display_name: { type: string }
         role: { $ref: '#/components/schemas/Role' }
         created_at: { type: string, format: date-time }
+        trial: { type: boolean, description: 'Shared judging/trial account (D-32): delete and password change are disabled' }
     MeUpdate:
       type: object
       properties: { display_name: { type: string, minLength: 1, maxLength: 60 } }

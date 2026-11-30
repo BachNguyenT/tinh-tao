@@ -160,17 +160,18 @@ export function Account() {
           <div className="flex-1"><Field label="Tên hiển thị" htmlFor="dn"><Input id="dn" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
           <Button type="submit" loading={save.isPending}>Lưu</Button>
         </form>
+        {me.trial ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Đây là tài khoản dùng thử dùng chung. Để thử đổi mật khẩu hoặc xoá tài khoản, hãy <Link to="/dang-ky" className="font-semibold underline">tự đăng ký tài khoản riêng</Link>.</p> : (
         <form onSubmit={(e) => { e.preventDefault(); pwm.mutate(); }} className="flex items-end gap-2">
           <div className="flex-1"><Field label="Mật khẩu mới" htmlFor="npw"><Input id="npw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field></div>
           <Button type="submit" variant="outline" loading={pwm.isPending}><KeyRound className="h-4 w-4" />Đổi</Button>
-        </form>
+        </form>)}
       </Card>
       <Card className="space-y-3 p-5">
         <h2 className="font-bold">Dữ liệu của bạn</h2>
         <p className="text-sm text-slate-600">Theo Luật Bảo vệ dữ liệu cá nhân, bạn có quyền tải về và xoá dữ liệu của mình bất kỳ lúc nào.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" />Tải dữ liệu của tôi</Button>
-          <Button variant="danger" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" />Xoá tài khoản</Button>
+          {!me.trial && <Button variant="danger" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" />Xoá tài khoản</Button>}
         </div>
       </Card>
       <Dialog open={del} onClose={() => setDel(false)} title="Xoá tài khoản?">

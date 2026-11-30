@@ -2,21 +2,21 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../lib/db.ts";
-import { audit, body, err, notFound, requireUser, track, zfail } from "../lib/http.ts";
+import { audit, body, err, isTrial, notFound, requireUser, track, zfail } from "../lib/http.ts";
 
 export const me = new Hono();
 
 me.get("/v1/me", async (c) => {
   const a = await requireUser(c);
   const { data: p } = await db.from("profiles").select("*").eq("id", a.userId).single();
-  return c.json({ id: a.userId, email: a.email, display_name: p.display_name, role: p.role, created_at: p.created_at });
+  return c.json({ id: a.userId, email: a.email, display_name: p.display_name, role: p.role, created_at: p.created_at, trial: isTrial(a.email) });
 });
 me.patch("/v1/me", async (c) => {
   const a = await requireUser(c);
   const p = z.object({ display_name: z.string().trim().min(1, "Tên hiển thị cần 1–60 ký tự.").max(60, "Tên hiển thị cần 1–60 ký tự.").optional() }).safeParse(await body(c));
   if (!p.success) throw zfail(p.error.issues);
   const { data } = await db.from("profiles").update({ ...p.data, updated_at: new Date().toISOString() }).eq("id", a.userId).select("*").single();
-  return c.json({ id: a.userId, email: a.email, display_name: data.display_name, role: data.role, created_at: data.created_at });
+  return c.json({ id: a.userId, email: a.email, display_name: data.display_name, role: data.role, created_at: data.created_at, trial: isTrial(a.email) });
 });
 
 me.post("/v1/me/claim-device", async (c) => {
@@ -71,6 +71,7 @@ me.get("/v1/me/export", async (c) => {
 
 me.delete("/v1/me", async (c) => {
   const a = await requireUser(c);
+  if (isTrial(a.email)) throw err(409, "trial_account", "Tài khoản dùng thử dùng chung không thể xoá. Hãy tự đăng ký tài khoản riêng để thử chức năng này.");
   if (a.role === "admin") {
     const { count } = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
     if ((count ?? 0) <= 1) throw err(409, "last_admin", "Phải có ít nhất một quản trị viên.");

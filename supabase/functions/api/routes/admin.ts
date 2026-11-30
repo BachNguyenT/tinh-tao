@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../lib/db.ts";
-import { audit, body, err, getActor, notFound, page, rateLimit, requireRole, sha256, zfail } from "../lib/http.ts";
+import { audit, body, err, getActor, isTrial, notFound, page, rateLimit, requireRole, sha256, zfail } from "../lib/http.ts";
 import { CheckCreate, runCheck, serializeCheck } from "./checks.ts";
 
 export const admin = new Hono();
@@ -29,6 +29,8 @@ admin.patch("/v1/admin/users/:id", async (c) => {
   const id = c.req.param("id");
   const { data: cur } = await db.from("profiles").select("*").eq("id", id).maybeSingle();
   if (!cur) throw notFound("Không tìm thấy người dùng.");
+  const { data: target } = await db.auth.admin.getUserById(id);
+  if (isTrial(target?.user?.email)) throw err(409, "trial_account", "Không thể đổi vai trò của tài khoản dùng thử dùng chung.");
   if (cur.role === "admin" && p.data.role !== "admin") {
     const { count } = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
     if ((count ?? 0) <= 1) throw err(409, "last_admin", "Phải có ít nhất một quản trị viên.");

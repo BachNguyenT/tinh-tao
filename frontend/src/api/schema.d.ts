@@ -1536,6 +1536,8 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Format: date-time */
             created_at: string;
+            /** @description Shared judging/trial account (D-32): delete and password change are disabled */
+            trial?: boolean;
         };
         MeUpdate: {
             display_name?: string;

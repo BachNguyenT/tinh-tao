@@ -147,3 +147,7 @@ export function zfail(issues: { path: (string | number)[]; message: string }[]) 
   for (const i of issues) errors[i.path.join(".") || "_"] = i.message;
   return err(422, "validation_error", Object.values(errors)[0] ?? "Dữ liệu không hợp lệ.", { errors });
 }
+
+// D-32: shared trial accounts used by judges cannot be deleted or have their role changed.
+export const TRIAL_EMAILS = new Set((Deno.env.get("TRIAL_EMAILS") ?? "giamkhao.user@example.com,giamkhao.ops@example.com,giamkhao.admin@example.com").split(",").map((s) => s.trim().toLowerCase()));
+export const isTrial = (email?: string | null) => !!email && TRIAL_EMAILS.has(email.toLowerCase());
