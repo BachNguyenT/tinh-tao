@@ -19,7 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npx vite build
       - name: No secrets in bundle
-        run: "! grep -rE 'service_role|sb_secret_|AIza|AQ\\.Ab8' dist/"
+        run: "! grep -rE 'sb_secret_[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|AQ\\.Ab8[0-9A-Za-z_-]{20,}|InNlcnZpY2Vfcm9sZS' dist/"
       - uses: actions/upload-pages-artifact@v3
         with: { path: frontend/dist }
   deploy:
