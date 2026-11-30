@@ -13,6 +13,11 @@ type Msg = { role: "user" | "assistant"; content: string; cards?: S["Card"][] };
 const STARTERS = ["Có người tự xưng công an gọi cho tôi", "Shop yêu cầu chuyển cọc trước", "Tôi lỡ bấm vào link lạ"];
 const GUEST_KEY = "tt.chat";
 
+// Minimal, safe rendering of **bold** from model output (no HTML injection)
+function Rich({ text }: { text: string }) {
+  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((part, i) => part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : <span key={i}>{part.replace(/^\s*[*-]\s+/gm, "• ")}</span>)}</>;
+}
+
 function CardView({ c }: { c: S["Card"] }) {
   const nav = useNavigate();
   if (c.type === "indicator" && c.indicator) return (
@@ -86,7 +91,7 @@ export default function Assistant() {
             <div key={i} className={cn("flex gap-2", x.role === "user" && "flex-row-reverse")}>
               <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", x.role === "user" ? "bg-slate-200" : "bg-brand-700 text-white")} aria-hidden>{x.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</span>
               <div className={cn("max-w-[85%] space-y-2", x.role === "user" && "items-end")}>
-                <div className={cn("rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap", x.role === "user" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-900")}><span className="sr-only">{x.role === "user" ? "Bạn: " : "Trợ lý: "}</span>{x.content}</div>
+                <div className={cn("rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap", x.role === "user" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-900")}><span className="sr-only">{x.role === "user" ? "Bạn: " : "Trợ lý: "}</span>{x.role === "assistant" ? <Rich text={x.content} /> : x.content}</div>
                 {x.cards?.map((c, k) => <CardView key={k} c={c} />)}
               </div>
             </div>

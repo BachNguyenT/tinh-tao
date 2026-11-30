@@ -46,6 +46,8 @@ function ReportDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [camp, setCamp] = useState("");
   const q = useQuery({ queryKey: ["opsreport", id], queryFn: () => call(api.GET("/v1/ops/reports/{id}", { params: { path: { id } } })) });
   const camps = useQuery({ queryKey: ["opscamps", "open"], queryFn: () => call(api.GET("/v1/ops/campaigns")) });
+  const types = useQuery({ queryKey: ["types"], queryFn: () => call(api.GET("/v1/scam-types")) });
+  const typeName = (s?: string | null) => types.data?.find((t) => t.slug === s)?.name ?? s ?? "—";
   const done = (msg: string) => { toast.ok(msg); qc.invalidateQueries({ queryKey: ["opsreports"] }); qc.invalidateQueries({ queryKey: ["opsreport", id] }); };
   const upd = useMutation({ mutationFn: (b: S["OpsReportUpdate"]) => call(api.PATCH("/v1/ops/reports/{id}", { params: { path: { id } }, body: b })), onSuccess: () => done("Đã cập nhật báo cáo.") });
   const retri = useMutation({ mutationFn: () => call(api.POST("/v1/ops/reports/{id}/retriage", { params: { path: { id } } })), onSuccess: () => done("AI đã phân tích lại.") });
@@ -59,7 +61,7 @@ function ReportDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex flex-wrap items-center gap-2"><Badge className={REPORT_STATUS[r.status].cls}>{REPORT_STATUS[r.status].label}</Badge><span className="text-sm text-slate-500">{CHANNEL[r.channel]} · {fmtDate(r.created_at)} · Người báo cáo: {r.reporter_name ?? "Ẩn danh"}{r.amount_lost ? ` · Thiệt hại ${fmtVnd(r.amount_lost)}` : ""}</span></div>
           <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-violet-900"><Sparkles className="h-4 w-4" aria-hidden />AI phân tích {r.ai_status === "failed" && "— thất bại"}</p>
-            {r.ai_status === "done" ? (<><p className="mt-1">{r.ai_summary}</p><p className="mt-2 text-sm">Phân loại: <b>{r.ai_category ?? "—"}</b> · Mức độ: <b>{r.ai_severity ? SEVERITY[r.ai_severity].label : "—"}</b> · Ưu tiên: <b>{r.ai_priority}</b></p></>) : <p className="mt-1 text-sm">AI chưa phân tích</p>}
+            {r.ai_status === "done" ? (<><p className="mt-1">{r.ai_summary}</p><p className="mt-2 text-sm">Phân loại: <b>{typeName(r.ai_category)}</b> · Mức độ: <b>{r.ai_severity ? SEVERITY[r.ai_severity].label : "—"}</b> · Ưu tiên: <b>{r.ai_priority}</b></p></>) : <p className="mt-1 text-sm">AI chưa phân tích</p>}
             <Button size="sm" variant="ghost" className="mt-2" loading={retri.isPending} onClick={() => retri.mutate()}><RefreshCw className="h-4 w-4" />Phân tích lại</Button>
           </div>
           <section><h3 className="mb-1 font-bold">Nội dung báo cáo</h3><p className="whitespace-pre-wrap text-sm">{r.description}</p></section>
