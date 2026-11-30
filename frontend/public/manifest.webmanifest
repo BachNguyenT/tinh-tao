@@ -1,0 +1,3 @@
+{ "name": "Tỉnh Táo — Trợ lý AI chống lừa đảo", "short_name": "Tỉnh Táo", "start_url": "/tinh-tao/", "scope": "/tinh-tao/", "display": "standalone",
+  "background_color": "#f8fafc", "theme_color": "#0f766e", "lang": "vi",
+  "icons": [{ "src": "/tinh-tao/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

@@ -1,0 +1,1426 @@
+openapi: 3.1.0
+info:
+  title: Tỉnh Táo API
+  version: 1.0.0
+  license: { name: MIT, identifier: MIT }
+  description: |
+    Contract for the Tỉnh Táo product (Step 11, authoritative). Served by the Supabase Edge Function `api`.
+    Errors are RFC 9457 problem+json. Times are ISO-8601 UTC. Guests identify their browser with `x-device-id`
+    (random UUID kept in localStorage); signed-in users send a Supabase JWT as Bearer token.
+servers:
+  - url: https://{projectRef}.supabase.co/functions/v1/api
+    variables: { projectRef: { default: project } }
+tags:
+  - { name: health } 
+  - { name: checks }
+  - { name: indicators }
+  - { name: alerts }
+  - { name: library }
+  - { name: assistant }
+  - { name: reports }
+  - { name: me }
+  - { name: appeals }
+  - { name: events }
+  - { name: ops }
+  - { name: admin }
+  - { name: partner }
+  - { name: family }
+  - { name: training }
+security:
+  - {}
+  - bearerAuth: []
+  - deviceId: []
+paths:
+  /v1/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Get Health
+      x-stories: [US-07, US-45]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /v1/checks:
+    post:
+      tags: [checks]
+      operationId: createCheck
+      summary: Create Check
+      x-stories: [US-01, US-02, US-03, US-04, US-05, US-07]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CheckCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Check' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/checks/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [checks]
+      operationId: getCheck
+      summary: Get Check
+      x-stories: [US-01, US-14]
+      description: Owner (user or same device) only.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Check' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [checks]
+      operationId: deleteCheck
+      summary: Delete Check
+      x-stories: [US-14]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/checks/{id}/feedback:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [checks]
+      operationId: sendFeedback
+      summary: Send Feedback
+      x-stories: [US-06]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FeedbackCreate' } } }
+      responses:
+        '204': { description: Stored }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/checks/{id}/stop:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [checks]
+      operationId: markStopped
+      summary: Mark Stopped
+      x-stories: [US-06]
+      responses:
+        '204': { description: Recorded }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/checks/{id}/share:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [checks]
+      operationId: shareCheck
+      summary: Share Check
+      x-stories: [US-15]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShareInfo' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/shared/{token}:
+    get:
+      tags: [checks]
+      operationId: getSharedCheck
+      summary: Get Shared Check
+      x-stories: [US-15]
+      parameters: [ { name: token, in: path, required: true, schema: { type: string, minLength: 22, maxLength: 64 } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SharedCheck' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/me/checks:
+    get:
+      tags: [checks]
+      operationId: listMyChecks
+      summary: List My Checks
+      x-stories: [US-14]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: level, in: query, schema: { $ref: '#/components/schemas/Level' } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CheckPage' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /v1/indicators/lookup:
+    get:
+      tags: [indicators]
+      operationId: lookupIndicator
+      summary: Lookup Indicator
+      x-stories: [US-04, US-08, US-13a]
+      parameters:
+        - { name: kind, in: query, required: true, schema: { $ref: '#/components/schemas/IndicatorKind' } }
+        - { name: value, in: query, required: true, schema: { type: string, maxLength: 500 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IndicatorRef' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/campaigns:
+    get:
+      tags: [alerts]
+      operationId: listPublishedCampaigns
+      summary: List Published Campaigns
+      x-stories: [US-11]
+      parameters: [ { $ref: '#/components/parameters/Page' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignPage' } } } }
+  /v1/campaigns/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [alerts]
+      operationId: getPublishedCampaign
+      summary: Get Published Campaign
+      x-stories: [US-11]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignDetail' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/trends:
+    get:
+      tags: [alerts]
+      operationId: getTrends
+      summary: Get Trends
+      x-stories: [US-11]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Trend' } } } }
+  /v1/scam-types:
+    get:
+      tags: [library]
+      operationId: listScamTypes
+      summary: List Scam Types
+      x-stories: [US-17]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ScamType' } } } }
+  /v1/scam-types/{slug}:
+    get:
+      tags: [library]
+      operationId: getScamType
+      summary: Get Scam Type
+      x-stories: [US-17]
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScamType' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/assistant/messages:
+    post:
+      tags: [assistant]
+      operationId: sendAssistantMessage
+      summary: Send Assistant Message
+      x-stories: [US-08]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssistantRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantReply' } } } }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/assistant/conversations:
+    get:
+      tags: [assistant]
+      operationId: listConversations
+      summary: List Conversations
+      x-stories: [US-08]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Conversation' } } } }
+  /v1/assistant/conversations/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [assistant]
+      operationId: getConversation
+      summary: Get Conversation
+      x-stories: [US-08]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationDetail' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/reports:
+    post:
+      tags: [reports]
+      operationId: createReport
+      summary: Create Report
+      x-stories: [US-09, US-30]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReportCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/reports/draft-from-check/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [reports]
+      operationId: draftReportFromCheck
+      summary: Draft Report From Check
+      x-stories: [US-09]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReportDraft' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/me/reports:
+    get:
+      tags: [reports]
+      operationId: listMyReports
+      summary: List My Reports
+      x-stories: [US-10]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Page' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReportPage' } } } }
+  /v1/me/reports/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [reports]
+      operationId: getMyReport
+      summary: Get My Report
+      x-stories: [US-10]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/me/notifications:
+    get:
+      tags: [me]
+      operationId: listNotifications
+      summary: List Notifications
+      x-stories: [US-12]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationList' } } } }
+  /v1/me/notifications/read-all:
+    post:
+      tags: [me]
+      operationId: readAllNotifications
+      summary: Read All Notifications
+      x-stories: [US-12]
+      security: [ { bearerAuth: [] } ]
+      responses: { '204': { description: Done } }
+  /v1/me/notifications/{id}/read:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [me]
+      operationId: readNotification
+      summary: Read Notification
+      x-stories: [US-12]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '204': { description: Done }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: Get Me
+      x-stories: [US-13, US-20]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Update Me
+      x-stories: [US-20]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MeUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [me]
+      operationId: deleteMe
+      summary: Delete Me
+      x-stories: [US-22]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/me/claim-device:
+    post:
+      tags: [me]
+      operationId: claimDeviceChecks
+      summary: Claim Device Checks
+      x-stories: [US-14]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [claimed], properties: { claimed: { type: integer } } } } } }
+  /v1/me/export:
+    get:
+      tags: [me]
+      operationId: exportMe
+      summary: Export Me
+      x-stories: [US-21]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: JSON export, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+  /v1/appeals:
+    post:
+      tags: [appeals]
+      operationId: createAppeal
+      summary: Create Appeal
+      x-stories: [US-13a]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppealCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Appeal' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/events:
+    post:
+      tags: [events]
+      operationId: trackEvent
+      summary: Track Event
+      x-stories: [US-44, US-45, US-16]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EventCreate' } } }
+      responses:
+        '204': { description: Stored }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/ops/reports:
+    get:
+      tags: [ops]
+      operationId: opsListReports
+      summary: Ops List Reports
+      x-stories: [US-31]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ReportStatus' } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { $ref: '#/components/schemas/Severity' } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpsReportPage' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/reports/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [ops]
+      operationId: opsGetReport
+      summary: Ops Get Report
+      x-stories: [US-31]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpsReportDetail' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [ops]
+      operationId: opsUpdateReport
+      summary: Ops Update Report
+      x-stories: [US-31, US-32]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OpsReportUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpsReport' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/ops/reports/{id}/retriage:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ops]
+      operationId: opsRetriageReport
+      summary: Ops Retriage Report
+      x-stories: [US-30]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpsReport' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/clusters:
+    get:
+      tags: [ops]
+      operationId: opsListClusters
+      summary: Ops List Clusters
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Cluster' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/campaigns:
+    get:
+      tags: [ops]
+      operationId: opsListCampaigns
+      summary: Ops List Campaigns
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/CampaignStatus' } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Campaign' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [ops]
+      operationId: opsCreateCampaign
+      summary: Ops Create Campaign
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CampaignCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/campaigns/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [ops]
+      operationId: opsGetCampaign
+      summary: Ops Get Campaign
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpsCampaignDetail' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [ops]
+      operationId: opsUpdateCampaign
+      summary: Ops Update Campaign
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CampaignUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/ops/campaigns/{id}/draft:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ops]
+      operationId: opsDraftCampaign
+      summary: Ops Draft Campaign
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: AI draft (not saved), content: { application/json: { schema: { $ref: '#/components/schemas/CampaignDraft' } } } }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/ops/campaigns/{id}/publish:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ops]
+      operationId: opsPublishCampaign
+      summary: Ops Publish Campaign
+      x-stories: [US-32, US-12]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/ops/campaigns/{id}/archive:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ops]
+      operationId: opsArchiveCampaign
+      summary: Ops Archive Campaign
+      x-stories: [US-32]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+  /v1/ops/indicators:
+    get:
+      tags: [ops]
+      operationId: opsListIndicators
+      summary: Ops List Indicators
+      x-stories: [US-33]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/IndicatorKind' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/IndicatorStatus' } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IndicatorPage' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/indicators/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [ops]
+      operationId: opsUpdateIndicator
+      summary: Ops Update Indicator
+      x-stories: [US-33]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IndicatorUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Indicator' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /v1/ops/appeals:
+    get:
+      tags: [ops]
+      operationId: opsListAppeals
+      summary: Ops List Appeals
+      x-stories: [US-13a]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/AppealStatus' } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Appeal' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/appeals/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [ops]
+      operationId: opsDecideAppeal
+      summary: Ops Decide Appeal
+      x-stories: [US-13a]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppealDecision' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Appeal' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/metrics:
+    get:
+      tags: [ops]
+      operationId: opsGetMetrics
+      summary: Ops Get Metrics
+      x-stories: [US-34]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, enum: [7, 30], default: 7 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Metrics' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/ops/scam-types:
+    get:
+      tags: [ops]
+      operationId: opsListScamTypes
+      summary: Ops List Scam Types
+      x-stories: [US-35]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ScamType' } } } }
+    post:
+      tags: [ops]
+      operationId: opsCreateScamType
+      summary: Ops Create Scam Type
+      x-stories: [US-35]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScamTypeUpsert' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ScamType' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/ops/scam-types/{slug}:
+    parameters: [ { $ref: '#/components/parameters/Slug' } ]
+    put:
+      tags: [ops]
+      operationId: opsUpdateScamType
+      summary: Ops Update Scam Type
+      x-stories: [US-35]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScamTypeUpsert' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScamType' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: adminListUsers
+      summary: Admin List Users
+      x-stories: [US-40]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserPage' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/admin/users/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [admin]
+      operationId: adminUpdateUserRole
+      summary: Admin Update User Role
+      x-stories: [US-40]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: '#/components/schemas/Role' } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUser' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/admin/api-keys:
+    get:
+      tags: [admin]
+      operationId: adminListApiKeys
+      summary: Admin List Api Keys
+      x-stories: [US-41]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ApiKey' } } } }
+    post:
+      tags: [admin]
+      operationId: adminCreateApiKey
+      summary: Admin Create Api Key
+      x-stories: [US-41]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 2, maxLength: 80 } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ApiKeyCreated' } } } }
+  /v1/admin/api-keys/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [admin]
+      operationId: adminRevokeApiKey
+      summary: Admin Revoke Api Key
+      x-stories: [US-41]
+      security: [ { bearerAuth: [] } ]
+      responses: { '204': { description: Revoked }, '404': { $ref: '#/components/responses/Problem' } }
+  /v1/admin/audit-log:
+    get:
+      tags: [admin]
+      operationId: adminListAudit
+      summary: Admin List Audit
+      x-stories: [US-43]
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPage' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /v1/partner/check:
+    post:
+      tags: [partner]
+      operationId: partnerCheck
+      summary: Partner Check
+      x-stories: [US-42]
+      security: [ { partnerKey: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CheckCreate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Check' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /v1/me/circles:
+    get:
+      tags: [family]
+      operationId: listMyCircles
+      summary: List My Circles
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Circle' } } } }
+  /v1/circles:
+    post:
+      tags: [family]
+      operationId: createCircle
+      summary: Create Circle
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 60 } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Circle' } } } }
+  /v1/circles/join:
+    post:
+      tags: [family]
+      operationId: joinCircle
+      summary: Join Circle
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string, pattern: '^[A-Za-z0-9]{6}$' } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Circle' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/circles/{id}/invite:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [family]
+      operationId: refreshCircleInvite
+      summary: Refresh Circle Invite
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Circle' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/circles/{id}/members/me:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [family]
+      operationId: updateMyCircleRole
+      summary: Update My Circle Role
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [guardian, protected] } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Circle' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [family]
+      operationId: leaveCircle
+      summary: Leave Circle
+      x-stories: [US-18]
+      security: [ { bearerAuth: [] } ]
+      responses: { '204': { description: Left }, '404': { $ref: '#/components/responses/Problem' } }
+  /v1/training/rounds:
+    post:
+      tags: [training]
+      operationId: createTrainingRound
+      summary: Create Training Round
+      x-stories: [US-19]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/TrainingRound' } } } }
+  /v1/training/rounds/{id}/answer:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [training]
+      operationId: answerTrainingRound
+      summary: Answer Training Round
+      x-stories: [US-19]
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [is_scam], properties: { is_scam: { type: boolean } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TrainingResult' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /v1/me/training/stats:
+    get:
+      tags: [training]
+      operationId: getTrainingStats
+      summary: Get Training Stats
+      x-stories: [US-19]
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TrainingStats' } } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Supabase Auth access token }
+    deviceId: { type: apiKey, in: header, name: x-device-id, description: Random per-browser UUID for guest ownership }
+    partnerKey: { type: apiKey, in: header, name: x-api-key }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Slug: { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]{2,60}$' } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+  responses:
+    Problem:
+      description: Error (problem+json)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, examples: [rate_limited] }
+        title: { type: string, description: Vietnamese user-facing message }
+        status: { type: integer }
+        detail: { type: string }
+        retry_after: { type: integer }
+        errors: { type: object, additionalProperties: { type: string } }
+    Level: { type: string, enum: [safe, caution, danger, scam, unknown] }
+    Severity: { type: string, enum: [low, medium, high, critical] }
+    Role: { type: string, enum: [user, analyst, admin] }
+    IndicatorKind: { type: string, enum: [phone, account, url, domain] }
+    IndicatorStatus: { type: string, enum: [none, reported, confirmed, cleared] }
+    ReportStatus: { type: string, enum: [received, in_review, confirmed, rejected] }
+    CampaignStatus: { type: string, enum: [draft, published, archived] }
+    AppealStatus: { type: string, enum: [pending, approved, rejected] }
+    Pagination:
+      type: object
+      required: [page, page_size, total]
+      properties: { page: { type: integer }, page_size: { type: integer }, total: { type: integer } }
+    Health:
+      type: object
+      required: [status, ai, db, version]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        ai: { type: object, required: [available], properties: { available: { type: boolean }, model: { type: string } } }
+        db: { type: object, required: [ok], properties: { ok: { type: boolean } } }
+        version: { type: string }
+    TransferInput:
+      type: object
+      required: [amount, purpose, requester]
+      properties:
+        account: { type: string, pattern: '^[0-9 ]{6,23}$' }
+        bank: { type: string, maxLength: 40 }
+        phone: { type: string, maxLength: 20 }
+        amount: { type: integer, minimum: 1000, maximum: 10000000000 }
+        purpose: { type: string, enum: [shopping, deposit_rent, investment, fine_tax_fee, loan_or_help, other] }
+        requester: { type: string, enum: [stranger_online, acquaintance_message, authority_call, shop_platform, other] }
+        story: { type: string, maxLength: 2000 }
+    CheckCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [text, image, url, phone, account, transfer] }
+        content: { type: string, maxLength: 5000, description: 'text/url/phone/account value' }
+        bank: { type: string, maxLength: 40 }
+        image_base64: { type: string, description: 'base64 image ≤ 4 MB decoded' }
+        image_mime: { type: string, enum: [image/png, image/jpeg, image/webp] }
+        transfer: { $ref: '#/components/schemas/TransferInput' }
+    RedFlag:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        evidence: { type: string }
+        source: { type: string, enum: [ai, rules, community] }
+    IndicatorRef:
+      type: object
+      required: [kind, value, display, status, report_count]
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        kind: { $ref: '#/components/schemas/IndicatorKind' }
+        value: { type: string }
+        display: { type: string }
+        status: { $ref: '#/components/schemas/IndicatorStatus' }
+        report_count: { type: integer }
+        last_seen_at: { type: [string, 'null'], format: date-time }
+        status_changed_at: { type: [string, 'null'], format: date-time }
+    Channel:
+      type: object
+      required: [name, url]
+      properties: { name: { type: string }, url: { type: string } }
+    Verdict:
+      type: object
+      required: [level, score, headline, explanation, red_flags, actions, verification_questions, indicators, official_channels]
+      properties:
+        level: { $ref: '#/components/schemas/Level' }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        scam_type: { type: [string, 'null'] }
+        scam_type_name: { type: [string, 'null'] }
+        headline: { type: string }
+        explanation: { type: string }
+        red_flags: { type: array, items: { $ref: '#/components/schemas/RedFlag' } }
+        actions: { type: array, items: { type: string } }
+        verification_questions: { type: array, items: { type: string } }
+        indicators: { type: array, items: { $ref: '#/components/schemas/IndicatorRef' } }
+        official_channels: { type: array, items: { $ref: '#/components/schemas/Channel' } }
+        extracted_text: { type: [string, 'null'] }
+        cooling_off: { type: boolean }
+    Check:
+      type: object
+      required: [id, kind, level, score, verdict, engine, degraded, cached, latency_ms, created_at, mine]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [text, image, url, phone, account, transfer] }
+        input_text: { type: [string, 'null'] }
+        input_meta: { type: object, additionalProperties: true }
+        level: { $ref: '#/components/schemas/Level' }
+        score: { type: integer }
+        verdict: { $ref: '#/components/schemas/Verdict' }
+        engine: { type: string, enum: [ai, rules] }
+        model: { type: [string, 'null'] }
+        degraded: { type: boolean }
+        cached: { type: boolean }
+        latency_ms: { type: integer }
+        stopped: { type: boolean }
+        feedback: { type: [boolean, 'null'] }
+        share_token: { type: [string, 'null'] }
+        mine: { type: boolean }
+        created_at: { type: string, format: date-time }
+    CheckSummary:
+      type: object
+      required: [id, kind, level, score, preview, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        level: { $ref: '#/components/schemas/Level' }
+        score: { type: integer }
+        preview: { type: string }
+        scam_type_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    CheckPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CheckSummary' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    FeedbackCreate:
+      type: object
+      required: [is_correct]
+      properties: { is_correct: { type: boolean }, comment: { type: string, maxLength: 500 } }
+    ShareInfo:
+      type: object
+      required: [token, share_text]
+      properties: { token: { type: string }, share_text: { type: string } }
+    SharedCheck:
+      type: object
+      required: [kind, level, score, verdict, created_at]
+      properties:
+        kind: { type: string }
+        preview: { type: [string, 'null'] }
+        level: { $ref: '#/components/schemas/Level' }
+        score: { type: integer }
+        verdict: { $ref: '#/components/schemas/Verdict' }
+        created_at: { type: string, format: date-time }
+    Campaign:
+      type: object
+      required: [id, title, severity, warning, signs, actions, status, report_count, updated_at, version]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        scam_type_slug: { type: [string, 'null'] }
+        scam_type_name: { type: [string, 'null'] }
+        severity: { $ref: '#/components/schemas/Severity' }
+        warning: { type: string }
+        signs: { type: array, items: { type: string } }
+        actions: { type: array, items: { type: string } }
+        status: { $ref: '#/components/schemas/CampaignStatus' }
+        published_at: { type: [string, 'null'], format: date-time }
+        first_seen_at: { type: [string, 'null'], format: date-time }
+        last_seen_at: { type: [string, 'null'], format: date-time }
+        report_count: { type: integer }
+        updated_at: { type: string, format: date-time }
+        version: { type: integer }
+    CampaignPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Campaign' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    CampaignDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Campaign' }
+        - type: object
+          required: [indicators]
+          properties: { indicators: { type: array, items: { $ref: '#/components/schemas/IndicatorRef' } } }
+    OpsCampaignDetail:
+      allOf:
+        - { $ref: '#/components/schemas/CampaignDetail' }
+        - type: object
+          required: [reports]
+          properties: { reports: { type: array, items: { $ref: '#/components/schemas/OpsReport' } } }
+    CampaignCreate:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        scam_type_slug: { type: string }
+        severity: { $ref: '#/components/schemas/Severity' }
+        report_ids: { type: array, items: { type: string, format: uuid }, maxItems: 200 }
+    CampaignUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        title: { type: string, maxLength: 200 }
+        scam_type_slug: { type: [string, 'null'] }
+        severity: { $ref: '#/components/schemas/Severity' }
+        warning: { type: string, maxLength: 4000 }
+        signs: { type: array, items: { type: string, maxLength: 300 }, maxItems: 10 }
+        actions: { type: array, items: { type: string, maxLength: 300 }, maxItems: 10 }
+        add_report_ids: { type: array, items: { type: string, format: uuid } }
+        remove_report_ids: { type: array, items: { type: string, format: uuid } }
+    CampaignDraft:
+      type: object
+      required: [title, warning, signs, actions, severity]
+      properties:
+        title: { type: string }
+        warning: { type: string }
+        signs: { type: array, items: { type: string } }
+        actions: { type: array, items: { type: string } }
+        severity: { $ref: '#/components/schemas/Severity' }
+        scam_type_slug: { type: [string, 'null'] }
+    Trend:
+      type: object
+      required: [scam_type, name, count]
+      properties: { scam_type: { type: string }, name: { type: string }, count: { type: integer } }
+    ScamType:
+      type: object
+      required: [slug, name, summary, how_it_works, signs, example, actions, icon, default_severity, published]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        how_it_works: { type: string }
+        signs: { type: array, items: { type: string } }
+        example: { type: string }
+        actions: { type: array, items: { type: string } }
+        icon: { type: string }
+        default_severity: { $ref: '#/components/schemas/Severity' }
+        published: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    ScamTypeUpsert:
+      type: object
+      required: [slug, name, summary, how_it_works, signs, example, actions, published]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9-]{2,60}$' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        summary: { type: string, minLength: 10, maxLength: 500 }
+        how_it_works: { type: string, maxLength: 3000 }
+        signs: { type: array, items: { type: string, maxLength: 300 }, maxItems: 12 }
+        example: { type: string, maxLength: 2000 }
+        actions: { type: array, items: { type: string, maxLength: 300 }, maxItems: 12 }
+        icon: { type: string }
+        default_severity: { $ref: '#/components/schemas/Severity' }
+        published: { type: boolean }
+    AssistantRequest:
+      type: object
+      required: [message]
+      properties:
+        conversation_id: { type: [string, 'null'], format: uuid }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+        history: { type: array, maxItems: 20, description: 'Guest-only: prior turns kept in the browser', items: { $ref: '#/components/schemas/ChatTurn' } }
+    ChatTurn:
+      type: object
+      required: [role, content]
+      properties: { role: { type: string, enum: [user, assistant] }, content: { type: string, maxLength: 8000 } }
+    Card:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [indicator, verdict, report_draft, family_message, emergency] }
+        indicator: { $ref: '#/components/schemas/IndicatorRef' }
+        verdict: { type: object, properties: { check_id: { type: string }, level: { $ref: '#/components/schemas/Level' }, score: { type: integer }, headline: { type: string } } }
+        report_draft: { $ref: '#/components/schemas/ReportDraft' }
+        text: { type: string }
+    AssistantReply:
+      type: object
+      required: [reply, cards, degraded]
+      properties:
+        conversation_id: { type: [string, 'null'], format: uuid }
+        reply: { type: string }
+        cards: { type: array, items: { $ref: '#/components/schemas/Card' } }
+        degraded: { type: boolean }
+    Conversation:
+      type: object
+      required: [id, title, updated_at]
+      properties: { id: { type: string, format: uuid }, title: { type: string }, updated_at: { type: string, format: date-time } }
+    ConversationDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Conversation' }
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                type: object
+                required: [role, content, cards, created_at]
+                properties:
+                  role: { type: string, enum: [user, assistant] }
+                  content: { type: string }
+                  cards: { type: array, items: { $ref: '#/components/schemas/Card' } }
+                  created_at: { type: string, format: date-time }
+    IndicatorInput:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { $ref: '#/components/schemas/IndicatorKind' }
+        value: { type: string, maxLength: 500 }
+        bank: { type: string, maxLength: 40 }
+    ReportDraft:
+      type: object
+      required: [description, indicators, channel]
+      properties:
+        check_id: { type: [string, 'null'], format: uuid }
+        scam_type_slug: { type: [string, 'null'] }
+        channel: { type: string, enum: [phone_call, sms, zalo, facebook, website, email, other] }
+        description: { type: string }
+        indicators: { type: array, items: { $ref: '#/components/schemas/IndicatorInput' } }
+    ReportCreate:
+      type: object
+      required: [description, channel, indicators, confirm_truthful]
+      properties:
+        check_id: { type: [string, 'null'], format: uuid }
+        scam_type_slug: { type: [string, 'null'] }
+        channel: { type: string, enum: [phone_call, sms, zalo, facebook, website, email, other] }
+        description: { type: string, maxLength: 4000 }
+        amount_lost: { type: [integer, 'null'], minimum: 0, maximum: 10000000000 }
+        occurred_on: { type: [string, 'null'], format: date }
+        indicators: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/IndicatorInput' } }
+        confirm_truthful: { type: boolean }
+    Report:
+      type: object
+      required: [id, status, channel, description, indicators, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+        status_reason: { type: [string, 'null'] }
+        scam_type_slug: { type: [string, 'null'] }
+        channel: { type: string }
+        description: { type: string }
+        amount_lost: { type: [integer, 'null'] }
+        occurred_on: { type: [string, 'null'], format: date }
+        indicators: { type: array, items: { $ref: '#/components/schemas/IndicatorRef' } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReportPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Report' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    OpsReport:
+      allOf:
+        - { $ref: '#/components/schemas/Report' }
+        - type: object
+          required: [ai_status, version]
+          properties:
+            ai_status: { type: string, enum: [pending, done, failed] }
+            ai_summary: { type: [string, 'null'] }
+            ai_category: { type: [string, 'null'] }
+            ai_severity: { type: [string, 'null'] }
+            ai_priority: { type: [integer, 'null'] }
+            campaign_id: { type: [string, 'null'], format: uuid }
+            reporter_name: { type: [string, 'null'] }
+            triaged_at: { type: [string, 'null'], format: date-time }
+            version: { type: integer }
+    OpsReportPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OpsReport' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    OpsReportDetail:
+      allOf:
+        - { $ref: '#/components/schemas/OpsReport' }
+        - type: object
+          required: [similar]
+          properties:
+            similar:
+              type: array
+              items:
+                type: object
+                required: [id, similarity, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  ai_summary: { type: [string, 'null'] }
+                  status: { type: string }
+                  campaign_id: { type: [string, 'null'] }
+                  similarity: { type: number }
+    OpsReportUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        status: { type: string, enum: [in_review, confirmed, rejected] }
+        reason: { type: string, maxLength: 500 }
+        campaign_id: { type: [string, 'null'], format: uuid }
+        scam_type_slug: { type: string }
+    Cluster:
+      type: object
+      required: [report_ids, size, label]
+      properties:
+        report_ids: { type: array, items: { type: string, format: uuid } }
+        size: { type: integer }
+        label: { type: string }
+        scam_type_slug: { type: [string, 'null'] }
+    Indicator:
+      type: object
+      required: [id, kind, value, display, status, report_count, first_seen_at, last_seen_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/IndicatorKind' }
+        value: { type: string }
+        display: { type: string }
+        bank_code: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/IndicatorStatus' }
+        status_reason: { type: [string, 'null'] }
+        report_count: { type: integer }
+        first_seen_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+    IndicatorPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Indicator' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    IndicatorUpdate:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [reported, confirmed, cleared] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    AppealCreate:
+      type: object
+      required: [kind, value, relation, explanation, contact_email]
+      properties:
+        kind: { $ref: '#/components/schemas/IndicatorKind' }
+        value: { type: string, maxLength: 500 }
+        relation: { type: string, enum: [owner, representative, other] }
+        explanation: { type: string, minLength: 20, maxLength: 2000 }
+        contact_email: { type: string, format: email }
+    Appeal:
+      type: object
+      required: [id, status, relation, explanation, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        indicator: { $ref: '#/components/schemas/IndicatorRef' }
+        relation: { type: string }
+        explanation: { type: string }
+        contact_email: { type: string, description: 'ops only' }
+        status: { $ref: '#/components/schemas/AppealStatus' }
+        decision_reason: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    AppealDecision:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [approved, rejected] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    Notification:
+      type: object
+      required: [id, kind, title, body, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        body: { type: string }
+        link: { type: [string, 'null'] }
+        read_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationList:
+      type: object
+      required: [items, unread]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+        unread: { type: integer }
+    Me:
+      type: object
+      required: [id, email, display_name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        created_at: { type: string, format: date-time }
+    MeUpdate:
+      type: object
+      properties: { display_name: { type: string, minLength: 1, maxLength: 60 } }
+    EventCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, enum: [page_view, emergency_opened, result_shared, share_copied, assistant_starter_used] }
+        props: { type: object, additionalProperties: { type: [string, number, boolean] } }
+    Metrics:
+      type: object
+      required: [days, checks, high_risk_rate, scam_stops, weekly_scam_stops, reports, median_triage_hours, degraded_rate, wrong_feedback_rate, by_day, top_types]
+      properties:
+        days: { type: integer }
+        checks: { type: integer }
+        high_risk_rate: { type: number }
+        scam_stops: { type: integer }
+        weekly_scam_stops: { type: integer }
+        reports: { type: integer }
+        median_triage_hours: { type: [number, 'null'] }
+        degraded_rate: { type: number }
+        wrong_feedback_rate: { type: number }
+        by_day:
+          type: array
+          items:
+            type: object
+            required: [date, safe, caution, danger, scam, unknown]
+            properties:
+              date: { type: string, format: date }
+              safe: { type: integer }
+              caution: { type: integer }
+              danger: { type: integer }
+              scam: { type: integer }
+              unknown: { type: integer }
+        top_types: { type: array, items: { $ref: '#/components/schemas/Trend' } }
+    AdminUser:
+      type: object
+      required: [id, email, display_name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        created_at: { type: string, format: date-time }
+    UserPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    ApiKey:
+      type: object
+      required: [id, name, prefix, created_at, usage_count]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        prefix: { type: string }
+        created_at: { type: string, format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        last_used_at: { type: [string, 'null'], format: date-time }
+        usage_count: { type: integer }
+    ApiKeyCreated:
+      allOf:
+        - { $ref: '#/components/schemas/ApiKey' }
+        - type: object
+          required: [secret]
+          properties: { secret: { type: string, description: 'Shown once' } }
+    AuditEntry:
+      type: object
+      required: [id, action, created_at]
+      properties:
+        id: { type: integer }
+        actor_name: { type: [string, 'null'] }
+        action: { type: string }
+        target_type: { type: [string, 'null'] }
+        target_id: { type: [string, 'null'] }
+        metadata: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+    AuditPage:
+      type: object
+      required: [items, pagination]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    Circle:
+      type: object
+      required: [id, name, my_role, members]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        invite_code: { type: [string, 'null'] }
+        invite_expires_at: { type: [string, 'null'], format: date-time }
+        my_role: { type: string, enum: [guardian, protected] }
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, display_name, role]
+            properties:
+              user_id: { type: string, format: uuid }
+              display_name: { type: string }
+              role: { type: string, enum: [guardian, protected] }
+    TrainingRound:
+      type: object
+      required: [id, scenario, channel]
+      properties:
+        id: { type: string, format: uuid }
+        scenario: { type: string }
+        channel: { type: string }
+    TrainingResult:
+      type: object
+      required: [correct, is_scam, explanation, streak]
+      properties:
+        correct: { type: boolean }
+        is_scam: { type: boolean }
+        explanation: { type: string }
+        streak: { type: integer }
+    TrainingStats:
+      type: object
+      required: [answered, correct, best_streak]
+      properties: { answered: { type: integer }, correct: { type: integer }, best_streak: { type: integer } }

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e-results.json
+.env.local
+*.local
+supabase/.temp/
+supabase/.branches/
+.DS_Store
