@@ -114,8 +114,13 @@ checks.post("/v1/checks", async (c) => {
     await rateLimit(`chk:u:${actor.userId}:m`, 60, 30);
     await rateLimit(`chk:u:${actor.userId}:d`, 86400, 300);
   } else {
-    await rateLimit(`chk:ip:${actor.ipHash}:m`, 60, 10);
-    await rateLimit(`chk:ip:${actor.ipHash}:d`, 86400, 100);
+    // D-33: judges/families may share one public IP (NAT) — generous per-IP caps, tighter per-device caps
+    if (actor.deviceHash) {
+      await rateLimit(`chk:dev:${actor.deviceHash}:m`, 60, 10);
+      await rateLimit(`chk:dev:${actor.deviceHash}:d`, 86400, 150);
+    }
+    await rateLimit(`chk:ip:${actor.ipHash}:m`, 60, 30);
+    await rateLimit(`chk:ip:${actor.ipHash}:d`, 86400, 1500);
   }
   const row = await runCheck(c, actor, parsed.data, "web");
   return c.json(serializeCheck(row, actor), 201);

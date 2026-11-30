@@ -193,7 +193,7 @@ Deno.test("AC-21/22 sign-up, export, delete; AC-18 family alert (R2); AC-19 trai
 
 Deno.test("AC-07.1 guest rate limit → 429 with retry_after", async () => {
   // Uses a forged x-forwarded-for is not possible; burst from this IP on the phone endpoint (cheap, no AI for invalid)
-  let last = 0;
-  for (let i = 0; i < 12; i++) last = (await call("POST", "/v1/checks", { device: dev(), body: { kind: "phone", content: `09120001${String(i).padStart(2, "0")}` } })).status;
-  assertEquals(last, 429);
+  let last = 0; const d = dev();
+  for (let i = 0; i < 12; i++) last = (await call("POST", "/v1/checks", { device: d, body: { kind: "phone", content: `09120001${String(i).padStart(2, "0")}` } })).status;
+  assertEquals(last, 429); // per-device 10/min (D-33)
 });
